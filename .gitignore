@@ -1,0 +1,24 @@
+build/bin/
+# Android build outputs and secrets (never commit the signing key)
+android/keystore/
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/app/libs/*.aar
+android/app/libs/*.jar
+*.apk
+# release files belong in GitHub Releases, not in the repository
+RX-SSH-*.exe
+RX-SSH-*-portable.zip
+SHA256SUMS.txt
+frontend/node_modules/
+frontend/dist/*
+!frontend/dist/.gitkeep
+frontend/src/wailsjs/
+data/
+*.db
+*.db-wal
+*.db-shm
+*.rxpart
+.DS_Store

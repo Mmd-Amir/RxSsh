@@ -1,0 +1,17 @@
+{
+  "fixed": {
+    "file_version": "{{.Info.ProductVersion}}"
+  },
+  "info": {
+    "0409": {
+      "ProductVersion": "{{.Info.ProductVersion}}",
+      "CompanyName": "{{.Info.CompanyName}}",
+      "FileDescription": "RX SSH - Professional SSH & SFTP Client",
+      "LegalCopyright": "{{.Info.Copyright}}",
+      "ProductName": "{{.Info.ProductName}}",
+      "Comments": "{{.Info.Comments}}",
+      "InternalName": "RX SSH",
+      "OriginalFilename": "RX SSH.exe"
+    }
+  }
+}

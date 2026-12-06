@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<link rel="stylesheet" href="xterm.css" />
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; background: #0f0f0f; }
+  #t { position: absolute; inset: 4px 2px 2px 6px; }
+  .xterm .xterm-viewport { overflow-y: auto; }
+</style>
+</head>
+<body>
+<div id="t"></div>
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script src="addon-unicode11.js"></script>
+<script>
+  // Bridge to Kotlin: window.RX (input, ack, resize, ready).
+  var dark = { background: "#0f0f0f", foreground: "#f4f4f4", cursor: "#f4f4f4", cursorAccent: "#0f0f0f", selectionBackground: "#3a3a3a" };
+  var light = { background: "#fafaf9", foreground: "#111111", cursor: "#111111", cursorAccent: "#fafaf9", selectionBackground: "#d6d6d2" };
+  var params = new URLSearchParams(location.search);
+  var isDark = params.get("theme") !== "light";
+  document.body.style.background = isDark ? dark.background : light.background;
+
+  var term = new Terminal({
+    fontFamily: "monospace",
+    fontSize: parseInt(params.get("size") || "13", 10),
+    cursorBlink: true,
+    scrollback: Math.min(Math.max(parseInt(params.get("sb") || "5000", 10) || 5000, 500), 100000),
+    allowProposedApi: true,
+    theme: isDark ? dark : light,
+    convertEol: false,
+  });
+  var fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  try { term.loadAddon(new Unicode11Addon.Unicode11Addon()); term.unicode.activeVersion = "11"; } catch (e) {}
+  term.open(document.getElementById("t"));
+
+  var ctrl = false, alt = false;
+  window.rxSetMods = function (c, a) { ctrl = c; alt = a; };
+
+  term.onData(function (d) {
+    if ((ctrl || alt) && d.length === 1) {
+      var ch = d;
+      if (ctrl) {
+        var c = ch.toUpperCase().charCodeAt(0);
+        if (c >= 64 && c <= 95) ch = String.fromCharCode(c - 64);
+        else if (ch === " ") ch = "\u0000";
+      }
+      if (alt) ch = "\u001b" + ch;
+      ctrl = false; alt = false;
+      RX.modsUsed();
+      d = ch;
+    }
+    RX.input(d);
+  });
+
+  function b64ToBytes(b64) {
+    var bin = atob(b64), n = bin.length, out = new Uint8Array(n);
+    for (var i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  window.rxWrite = function (b64) {
+    var bytes = b64ToBytes(b64);
+    term.write(bytes, function () { RX.ack(bytes.length); });
+  };
+  window.rxNote = function (text) { term.write("\r\n\x1b[2m" + text + "\x1b[0m\r\n"); };
+  window.rxPaste = function (text) { term.paste(text); };
+  window.rxFocus = function () { term.focus(); };
+  window.rxFontSize = function (n) { term.options.fontSize = n; doFit(); };
+
+  var lastCols = 0, lastRows = 0, readySent = false;
+  function doFit() {
+    try { fit.fit(); } catch (e) { return; }
+    if (term.cols < 10 || term.rows < 3) return; // hidden tab: ignore
+    if (!readySent) { readySent = true; RX.ready(term.cols, term.rows); }
+    else if (term.cols !== lastCols || term.rows !== lastRows) RX.resize(term.cols, term.rows);
+    lastCols = term.cols; lastRows = term.rows;
+  }
+  window.addEventListener("resize", function () { setTimeout(doFit, 30); });
+  setTimeout(doFit, 50);
+  setInterval(doFit, 1000);
+</script>
+</body>
+</html>
