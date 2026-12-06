@@ -73,6 +73,8 @@ ShowUninstDetails nevershow
 !define MUI_WELCOMEPAGE_TITLE "$(WelcomeTitle)"
 !define MUI_WELCOMEPAGE_TEXT "$(WelcomeText)"
 !insertmacro MUI_PAGE_WELCOME
+; An update installs into the existing folder, so the folder page is skipped.
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipDirOnUpdate
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
@@ -146,6 +148,16 @@ FunctionEnd
 !macroend
 !insertmacro WAIT_APP_CLOSED ""
 !insertmacro WAIT_APP_CLOSED "un."
+
+; Skips the folder page when RX SSH is already installed: the update goes
+; into the same folder ($INSTDIR comes from InstallDirRegKey).
+Function SkipDirOnUpdate
+  ReadRegStr $0 HKCU "${REG_APP}" "InstallDir"
+  ${If} $0 != ""
+  ${AndIf} ${FileExists} "$0\${EXE}"
+    Abort
+  ${EndIf}
+FunctionEnd
 
 Function CreateDesktopShortcut
   CreateShortcut "$DESKTOP\${PRODUCT}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0

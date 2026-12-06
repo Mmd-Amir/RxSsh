@@ -28,7 +28,8 @@ function IconToggle({ active, label, onClick, children }: { active?: boolean; la
 }
 
 export function TitleBar({ onSettings }: { onSettings(): void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const rtl = i18n.dir() === "rtl"
   const layout = useApp((s) => s.layout)
   const setLayout = useApp((s) => s.setLayout)
   const openTab = useApp((s) => s.openTab)
@@ -77,8 +78,11 @@ export function TitleBar({ onSettings }: { onSettings(): void }) {
         </IconToggle>
       </div>
       <div className="h-full flex-1" />
-      {/* Window controls keep the Windows order (left→right: min, max, close) in both directions. */}
-      <div dir="ltr" className="flex h-full items-stretch">
+      {/* Window controls look and sit exactly as in Windows in both languages:
+          top-right corner, left→right min, max, close (close in the corner).
+          In RTL the header runs right→left, so the group is moved to the
+          start of the row, which is the right edge. */}
+      <div dir="ltr" className={cn("flex h-full items-stretch", rtl && "order-first")}>
         <WinButton label={t("titlebar.minimize")} onClick={() => void minimise()}>
           <MinusIcon className="size-4" />
         </WinButton>

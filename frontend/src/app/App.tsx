@@ -19,6 +19,7 @@ import { TabContent, TabStrip, closeTabSafely } from "@/layout/workspace"
 import { SettingsDialog } from "@/features/settings/settings-dialog"
 import { VariablesHost } from "@/features/commands/commands-panel"
 import { uploadLocal } from "@/features/files/ops"
+import { FileOpsHost } from "@/features/files/file-ops"
 import { openSession } from "@/features/servers/actions"
 import { useBackendEvents } from "./backend"
 
@@ -211,6 +212,7 @@ export function App() {
         <PromptHost />
         <VariablesHost />
         <ConfirmHost />
+        <FileOpsHost />
         <Toaster />
       </TooltipProvider>
     </DirectionProvider>

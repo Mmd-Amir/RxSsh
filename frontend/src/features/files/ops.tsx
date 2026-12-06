@@ -7,6 +7,7 @@ import type { EnqueueOptions, ItemResult } from "@/lib/types"
 import { useApp } from "@/store/app"
 import { confirmEx } from "@/components/confirm"
 import { toast, toastError } from "@/components/toast"
+import { startFileOp } from "./file-ops"
 
 // ---------------------------------------------------------------- clipboard
 
@@ -130,7 +131,7 @@ export async function downloadRemote(serverId: number, paths: string[]) {
 }
 
 /** Pastes the clipboard into destDir (same server: copy/move; other server: relay). */
-export async function pasteInto(serverId: number, destDir: string, refresh: () => void) {
+export async function pasteInto(serverId: number, destDir: string) {
   const { clip, set } = useFileClipboard.getState()
   if (!clip || !clip.paths.length) return
   const names = clip.paths.map((p) => P.basename(p))
@@ -138,10 +139,13 @@ export async function pasteInto(serverId: number, destDir: string, refresh: () =
     const sameDir = clip.paths.every((p) => P.dirname(p) === destDir)
     const policy = sameDir && clip.mode === "copy" ? "rename" : await resolvePolicy(serverId, destDir, names)
     if (!policy) return
-    const res = clip.mode === "copy" ? await FilesAPI.copy(serverId, clip.paths, destDir, policy) : await FilesAPI.move(serverId, clip.paths, destDir, policy)
-    reportResults(res, clip.mode === "copy" ? "files.copied" : "files.moved")
-    if (clip.mode === "cut") set(null)
-    refresh()
+    const copy = clip.mode === "copy"
+    // Runs in the background with a progress window; open lists reload when it ends.
+    const id = await startFileOp(
+      { serverId, op: copy ? "copy" : "move", paths: clip.paths, destDir, policy },
+      { okKey: copy ? "files.copied" : "files.moved", title: i18n.t(copy ? "fileop.title.copy" : "fileop.title.move", { n: clip.paths.length }) },
+    )
+    if (id && !copy) set(null)
     return
   }
   // Different server: stream through this computer.

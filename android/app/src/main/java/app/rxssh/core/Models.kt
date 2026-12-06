@@ -348,3 +348,31 @@ data class SavedCommand(
 
 @Serializable
 data class Rendered(val text: String = "", val dangerous: List<String>? = null)
+
+/** A background delete/copy/move/permission change (Files.StartOp). */
+@Serializable
+data class FileOpRequest(
+    val serverId: Long,
+    val op: String, // delete | copy | move | perm
+    val paths: List<String>,
+    val destDir: String = "",
+    val policy: String = "",
+    val mode: String = "",
+    val owner: String = "",
+    val recursive: Boolean = false,
+)
+
+/** "fileop:progress": done items out of total; the last event has finished = true. */
+@Serializable
+data class FileOpProgress(
+    val id: String = "",
+    val op: String = "",
+    val serverId: Long = 0,
+    val total: Int = 0,
+    val done: Int = 0,
+    val failed: Int = 0,
+    val current: String? = null,
+    val finished: Boolean = false,
+    val cancelled: Boolean = false,
+    val errors: List<ItemResult> = emptyList(),
+)

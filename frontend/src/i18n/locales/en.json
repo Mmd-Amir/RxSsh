@@ -474,6 +474,23 @@
     "folder": "Folder",
     "file": "File"
   },
+  "fileop": {
+    "title": {
+      "delete": "Deleting {{n}} items",
+      "copy": "Copying {{n}} items",
+      "move": "Moving {{n}} items",
+      "perm": "Changing permissions of {{n}} items"
+    },
+    "progress": "{{done}} of {{total}} items done",
+    "current": "Working on:",
+    "failed": "{{n}} items failed.",
+    "background": "You can close this window; the operation keeps running in the background and reports when it ends.",
+    "hide": "Close window",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "stopNote": "Stops once the current item is finished.",
+    "stopped": "Stopped: {{done}} of {{total}} items were done."
+  },
   "archive": {
     "extract": "Extract on server",
     "extractTitle": "Extract archive",

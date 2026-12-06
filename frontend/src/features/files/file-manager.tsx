@@ -64,9 +64,11 @@ import { EmptyState, Ltr, Skeleton, Tip } from "@/components/ui/misc"
 import { confirm, promptText } from "@/components/confirm"
 import { toast, toastError } from "@/components/toast"
 import { getTerminal } from "@/features/terminal/terminal-view"
+import { useArchiveDoneCount } from "./archive-jobs"
+import { startFileOp, useFileOpsDoneCount } from "./file-ops"
 import { ArchiveJobDialog, CompressDialog, ExtractDialog, PermissionsDialog, PropertiesDialog, RelayDialog, SearchDialog } from "./dialogs"
 import { FileTable, sortEntries, type SortKey } from "./file-table"
-import { downloadRemote, pasteInto, reportResults, uploadLocal, useFileClipboard } from "./ops"
+import { downloadRemote, pasteInto, uploadLocal, useFileClipboard } from "./ops"
 import { PathInput } from "./path-input"
 
 type DialogState =
@@ -167,6 +169,15 @@ export function FileManager({ serverId, embedded, onOpenInTerminal, onClose }: {
   }, [hidden])
 
   const refresh = React.useCallback(() => path && void load(path, { keepSelection: true }), [path, load])
+  // An archive job or file operation that ends (even with its window hidden)
+  // may have changed this folder.
+  const jobsDone = useArchiveDoneCount() + useFileOpsDoneCount()
+  const seenDone = React.useRef(jobsDone)
+  React.useEffect(() => {
+    if (jobsDone === seenDone.current) return
+    seenDone.current = jobsDone
+    refresh()
+  }, [jobsDone, refresh])
 
   const navigate = (target: string) => {
     if (!target || target === path) return refresh()
@@ -292,9 +303,8 @@ export function FileManager({ serverId, embedded, onOpenInTerminal, onClose }: {
       })
       if (!ok) return
     }
-    const res = await FilesAPI.remove(serverId, items.map((i) => i.path), true)
-    reportResults(res, "files.deleted")
-    void load(path)
+    // Runs in the background with a progress window; the list reloads when it ends.
+    await startFileOp({ serverId, op: "delete", paths: items.map((i) => i.path), recursive: true }, { okKey: "files.deleted", title: t("fileop.title.delete", { n: items.length }) })
   }
   const copyToClip = (mode: "copy" | "cut") => {
     if (!selPaths.length) return
@@ -303,7 +313,7 @@ export function FileManager({ serverId, embedded, onOpenInTerminal, onClose }: {
   }
   const paste = async (dir = path) => {
     try {
-      await pasteInto(serverId, dir, refresh)
+      await pasteInto(serverId, dir)
     } catch (e) {
       toastError(e)
     }
@@ -312,9 +322,10 @@ export function FileManager({ serverId, embedded, onOpenInTerminal, onClose }: {
     if (!selPaths.length) return
     const dest = await promptText({ title: t(copy ? "files.copyTo" : "files.moveTo"), label: t("files.destination"), initial: path, ltr: true, validate: (v) => (v.startsWith("/") ? null : t("files.mustBeAbsolute")) })
     if (!dest) return
-    const res = copy ? await FilesAPI.copy(serverId, selPaths, P.clean(dest), "rename") : await FilesAPI.move(serverId, selPaths, P.clean(dest), "rename")
-    reportResults(res, copy ? "files.copied" : "files.moved")
-    void load(path)
+    await startFileOp(
+      { serverId, op: copy ? "copy" : "move", paths: selPaths, destDir: P.clean(dest), policy: "rename" },
+      { okKey: copy ? "files.copied" : "files.moved", title: t(copy ? "fileop.title.copy" : "fileop.title.move", { n: selPaths.length }) },
+    )
   }
   const upload = async (folder: boolean) => {
     try {
@@ -399,9 +410,10 @@ export function FileManager({ serverId, embedded, onOpenInTerminal, onClose }: {
     const copy = ev.ctrlKey
     const ok = await confirm({ title: t(copy ? "files.dndCopyTitle" : "files.dndMoveTitle", { n: paths.length }), description: <p><Ltr mono>{folder.path}</Ltr></p> })
     if (!ok) return
-    const res = copy ? await FilesAPI.copy(serverId, paths, folder.path, "rename") : await FilesAPI.move(serverId, paths, folder.path, "rename")
-    reportResults(res, copy ? "files.copied" : "files.moved")
-    void load(path)
+    await startFileOp(
+      { serverId, op: copy ? "copy" : "move", paths, destDir: folder.path, policy: "rename" },
+      { okKey: copy ? "files.copied" : "files.moved", title: t(copy ? "fileop.title.copy" : "fileop.title.move", { n: paths.length }) },
+    )
   }
 
   // ------------------------------------------------------------ keyboard
@@ -852,7 +864,7 @@ export function FileManager({ serverId, embedded, onOpenInTerminal, onClose }: {
         )}
       </div>
 
-      {dialog?.kind === "perm" && <PermissionsDialog serverId={serverId} paths={dialog.paths} initialMode={dialog.mode} initialOwner={dialog.owner} isDir={dialog.isDir} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog?.kind === "perm" && <PermissionsDialog serverId={serverId} paths={dialog.paths} initialMode={dialog.mode} initialOwner={dialog.owner} isDir={dialog.isDir} onClose={() => setDialog(null)} />}
       {dialog?.kind === "props" && <PropertiesDialog serverId={serverId} path={dialog.path} onClose={() => setDialog(null)} />}
       {dialog?.kind === "extract" && <ExtractDialog serverId={serverId} path={dialog.path} onClose={() => setDialog(null)} onStarted={(jobId) => setDialog({ kind: "job", jobId, title: t("archive.extractTitle") })} />}
       {dialog?.kind === "compress" && <CompressDialog serverId={serverId} paths={dialog.paths} onClose={() => setDialog(null)} onStarted={(jobId) => setDialog({ kind: "job", jobId, title: t("archive.compressTitle") })} />}
@@ -893,7 +905,7 @@ export function FileManager({ serverId, embedded, onOpenInTerminal, onClose }: {
           onSend={(target, dir) => {
             setDialog(null)
             useFileClipboard.getState().set({ serverId, paths: dialog.paths, mode: "copy" })
-            void pasteInto(target, dir, () => {})
+            void pasteInto(target, dir)
           }}
         />
       )}

@@ -5,16 +5,17 @@ import { ArchiveAPI, FilesAPI } from "@/lib/api"
 import { errorMessage } from "@/lib/errors"
 import { bytes, dateTime, num } from "@/lib/format"
 import * as P from "@/lib/path"
-import type { ArchiveEntry, ArchivePreview, ArchiveProgress, ArchiveTools, Properties, SearchHit } from "@/lib/types"
+import type { ArchiveEntry, ArchivePreview, ArchiveTools, Properties, SearchHit } from "@/lib/types"
 import { cn } from "@/lib/utils"
-import { on, rt } from "@/lib/wails"
+import { rt } from "@/lib/wails"
 import { useApp } from "@/store/app"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog"
 import { Checkbox, Field, Input, Select, SwitchRow } from "@/components/ui/field"
 import { EmptyState, Ltr, Progress, Skeleton } from "@/components/ui/misc"
 import { toast, toastError } from "@/components/toast"
-import { reportResults } from "./ops"
+import { ensureArchiveEvents, useArchiveJob } from "./archive-jobs"
+import { startFileOp } from "./file-ops"
 import { EntryIcon } from "./file-table"
 
 // ---------------------------------------------------------------- chmod / chown
@@ -25,7 +26,7 @@ const BITS = [
   ["others", 0o004, 0o002, 0o001],
 ] as const
 
-export function PermissionsDialog({ serverId, paths, initialMode, initialOwner, isDir, onClose, onDone }: { serverId: number; paths: string[]; initialMode: string; initialOwner: string; isDir: boolean; onClose(): void; onDone(): void }) {
+export function PermissionsDialog({ serverId, paths, initialMode, initialOwner, isDir, onClose }: { serverId: number; paths: string[]; initialMode: string; initialOwner: string; isDir: boolean; onClose(): void }) {
   const { t } = useTranslation()
   const [mode, setMode] = React.useState(parseInt(initialMode || "0644", 8) & 0o7777)
   const [text, setText] = React.useState((initialMode || "0644").padStart(4, "0"))
@@ -40,13 +41,13 @@ export function PermissionsDialog({ serverId, paths, initialMode, initialOwner, 
     setBusy(true)
     try {
       if (!/^[0-7]{3,4}$/.test(text)) throw new Error(JSON.stringify({ code: "invalid_input", detail: "mode" }))
-      const res = await FilesAPI.chmod(serverId, paths, text, recursive)
-      reportResults(res, "files.permChanged")
-      if (owner.trim() && owner.trim() !== initialOwner) {
-        const r2 = await FilesAPI.chown(serverId, paths, owner.trim(), recursive)
-        reportResults(r2, "files.ownerChanged")
-      }
-      onDone()
+      const newOwner = owner.trim() && owner.trim() !== initialOwner ? owner.trim() : ""
+      // Runs in the background with a progress window; the list reloads when it ends.
+      const id = await startFileOp(
+        { serverId, op: "perm", paths, mode: text, owner: newOwner || undefined, recursive },
+        { okKey: "files.permChanged", title: t("fileop.title.perm", { n: paths.length }) },
+      )
+      if (!id) return
       onClose()
     } catch (e) {
       toastError(e)
@@ -225,9 +226,11 @@ export function ExtractDialog({ serverId, path, onClose, onStarted }: { serverId
   const start = async () => {
     setBusy(true)
     try {
+      ensureArchiveEvents()
       const id = await ArchiveAPI.extract({ serverId, archive: path, dest, mode, overwrite })
-      onStarted(id, mode === "custom" ? dest : P.dirname(path))
+      // Close this dialog first: onStarted opens the job dialog in its place.
       onClose()
+      onStarted(id, mode === "custom" ? dest : P.dirname(path))
     } catch (e) {
       toastError(e)
     } finally {
@@ -320,9 +323,11 @@ export function CompressDialog({ serverId, paths, onClose, onStarted }: { server
   const start = async () => {
     setBusy(true)
     try {
+      ensureArchiveEvents()
       const id = await ArchiveAPI.compress({ serverId, paths, output: out, format, level })
-      onStarted(id)
+      // Close this dialog first: onStarted opens the job dialog in its place.
       onClose()
+      onStarted(id)
     } catch (e) {
       toastError(e)
     } finally {
@@ -374,26 +379,8 @@ export function CompressDialog({ serverId, paths, onClose, onStarted }: { server
 /** Live progress/output of an archive job, with cancel. */
 export function ArchiveJobDialog({ jobId, title, onClose }: { jobId: string; title: string; onClose(done: boolean): void }) {
   const { t } = useTranslation()
-  const [p, setP] = React.useState<ArchiveProgress>({ jobId, percent: -1 })
-  const [lines, setLines] = React.useState<string[]>([])
+  const { p, lines } = useArchiveJob(jobId)
   const [stopping, setStopping] = React.useState(false)
-  React.useEffect(() => {
-    return on<ArchiveProgress>("archive:progress", (ev) => {
-      if (ev.jobId !== jobId) return
-      // Log-line events carry no percentage or current file: keep the last known ones.
-      setP((prev) => {
-        const keep = !ev.done && ev.phase === "running" && ev.percent < 0
-        return {
-          ...ev,
-          percent: keep && prev.percent >= 0 ? prev.percent : ev.percent,
-          current: ev.current ?? (keep ? prev.current : undefined),
-          currentPct: ev.currentPct ?? (keep ? prev.currentPct : undefined),
-        }
-      })
-      if (ev.line) setLines((l) => [...l.slice(-300), ev.line as string])
-      if (ev.output) setLines(ev.output.split("\n"))
-    })
-  }, [jobId])
   React.useEffect(() => {
     if (p.done && !p.error && !p.cancelled) toast({ kind: "success", title: t("archive.done") })
   }, [p.done, p.error, p.cancelled, t])

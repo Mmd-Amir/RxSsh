@@ -118,7 +118,7 @@ import app.rxssh.core.Core
 import app.rxssh.core.EnqueueOptions
 import app.rxssh.core.EnqueueResult
 import app.rxssh.core.FileProperties
-import app.rxssh.core.ItemResult
+import app.rxssh.core.FileOpRequest
 import app.rxssh.core.Listing
 import app.rxssh.core.RemoteEntry
 import app.rxssh.core.SearchHit
@@ -245,10 +245,10 @@ fun FilesTab(
             m.error = errorText(e)
         }
     }
-    // Refresh when an archive job finishes.
+    // Refresh when an archive job or a file operation finishes.
     LaunchedEffect(Unit) {
-        var last = ArchiveJobs.progress.values.count { it.done }
-        snapshotFlow { ArchiveJobs.progress.values.count { it.done } }.collect {
+        var last = ArchiveJobs.progress.values.count { it.done } + FileOps.doneCount
+        snapshotFlow { ArchiveJobs.progress.values.count { it.done } + FileOps.doneCount }.collect {
             if (it != last && m.path.isNotEmpty()) refresh()
             last = it
         }
@@ -287,19 +287,13 @@ fun FilesTab(
     fun paste() {
         val clip = FileClipboard.paths
         if (clip.isEmpty()) return
-        val method = if (FileClipboard.cut) "Move" else "Copy"
+        val cut = FileClipboard.cut
         val dest = m.path
-        m.loading = true
+        // Runs in the background with a progress window; the list reloads when it ends.
         scope.launch {
-            try {
-                val res = Core.get<List<ItemResult>?>("Files", method, serverId, clip, dest, "rename") ?: emptyList()
-                val failed = res.filter { !it.ok }
-                if (failed.isNotEmpty()) Toasts.show(I18n.t("files.someFailed", "n" to failed.size) + " " + errorFromWire(failed.first().error))
-                else Toasts.show(I18n.t(if (FileClipboard.cut) "files.moved" else "files.copiedN", "n" to res.size))
-                if (FileClipboard.cut) FileClipboard.clear()
-            } catch (e: Exception) { Toasts.error(e) }
-            m.loading = false
-            refresh()
+            val req = FileOpRequest(serverId, if (cut) "move" else "copy", clip, destDir = dest, policy = "rename")
+            val title = I18n.t(if (cut) "fop.title.move" else "fop.title.copy", "n" to clip.size)
+            if (FileOps.start(req, if (cut) "files.moved" else "files.copiedN", title) && cut) FileClipboard.clear()
         }
     }
 
@@ -547,12 +541,11 @@ fun FilesTab(
             confirmButton = {
                 TextButton(onClick = {
                     deleting = null
+                    // Runs in the background with a progress window; the list reloads when it ends.
                     scope.launch {
-                        try {
-                            val res = Core.get<List<ItemResult>?>("Files", "Delete", serverId, paths, true) ?: emptyList()
-                            res.firstOrNull { !it.ok }?.let { Toasts.show(errorFromWire(it.error).ifBlank { it.error }) }
-                            refresh()
-                        } catch (ex: Exception) { Toasts.error(ex) }
+                        if (FileOps.start(FileOpRequest(serverId, "delete", paths, recursive = true), "fop.deleted", I18n.t("fop.title.delete", "n" to paths.size))) {
+                            selected.clear()
+                        }
                     }
                 }) { Text(I18n.t("delete"), color = rx.danger) }
             },
@@ -565,12 +558,8 @@ fun FilesTab(
         ChmodDialog(items, onDismiss = { chmodding = null }) { mode, recursive ->
             chmodding = null
             scope.launch {
-                try {
-                    val res = Core.get<List<ItemResult>?>("Files", "Chmod", serverId, items.map { it.path }, mode, recursive) ?: emptyList()
-                    res.firstOrNull { !it.ok }?.let { Toasts.show(errorFromWire(it.error).ifBlank { it.error }) }
-                    selected.clear()
-                    refresh()
-                } catch (ex: Exception) { Toasts.error(ex) }
+                val req = FileOpRequest(serverId, "perm", items.map { it.path }, mode = mode, recursive = recursive)
+                if (FileOps.start(req, "fop.permChanged", I18n.t("fop.title.perm", "n" to items.size))) selected.clear()
             }
         }
     }

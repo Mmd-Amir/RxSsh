@@ -19,7 +19,7 @@ const (
 
 // Version is set at build time from wails.json (info.productVersion) by
 // scripts\build.ps1 via -ldflags "-X rxssh/internal/config.Version=...".
-var Version = "1.0.0"
+var Version = "1.0.1"
 
 type Paths struct {
 	Root     string `json:"root"`

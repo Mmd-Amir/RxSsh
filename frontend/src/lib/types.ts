@@ -241,6 +241,33 @@ export interface ItemResult {
   dest?: string
 }
 
+/** A background delete/copy/move/permission change (Files.StartOp). */
+export interface FileOpRequest {
+  serverId: number
+  op: "delete" | "copy" | "move" | "perm"
+  paths: string[]
+  destDir?: string
+  policy?: string
+  mode?: string
+  owner?: string
+  recursive?: boolean
+}
+
+/** "fileop:progress": done items out of total; the last event has finished. */
+export interface FileOpProgress {
+  id: string
+  op: FileOpRequest["op"]
+  serverId: number
+  total: number
+  done: number
+  failed: number
+  current?: string
+  finished?: boolean
+  cancelled?: boolean
+  /** Final event only: up to 50 failed items. */
+  errors?: ItemResult[]
+}
+
 export interface SearchHit {
   path: string
   name: string

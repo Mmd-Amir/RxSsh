@@ -134,6 +134,7 @@ private fun AppNav() {
             }
         }
         ArchiveJobs.Collector()
+        FileOps.Collector()
         Prompts()
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp))
     }

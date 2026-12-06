@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"sync"
 	"time"
 
 	"rxssh/internal/archive"
@@ -66,9 +67,14 @@ func (t *Terminal) List() []terminal.Info { return t.c.Terms.List() }
 
 // ---------------------------------------------------------------- Files
 
-type Files struct{ c *core.Core }
+type Files struct {
+	c *core.Core
 
-func NewFiles(c *core.Core) *Files { return &Files{c: c} }
+	opsMu sync.Mutex
+	ops   map[string]*fileOp // running background operations (fileops.go)
+}
+
+func NewFiles(c *core.Core) *Files { return &Files{c: c, ops: map[string]*fileOp{}} }
 
 func (f *Files) ctx() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(f.c.Ctx(), 30*time.Minute)

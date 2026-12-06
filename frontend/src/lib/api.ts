@@ -13,6 +13,7 @@ import type {
   FileEntry,
   Group,
   HistoryEntry,
+  FileOpRequest,
   ItemResult,
   KnownHost,
   LaneInfo,
@@ -128,6 +129,9 @@ export const FilesAPI = {
   move: (s: number, paths: string[], dest: string, policy: string) => call<ItemResult[]>("Files", "Move", s, paths, dest, policy),
   chmod: (s: number, paths: string[], mode: string, recursive: boolean) => call<ItemResult[]>("Files", "Chmod", s, paths, mode, recursive),
   chown: (s: number, paths: string[], owner: string, recursive: boolean) => call<ItemResult[]>("Files", "Chown", s, paths, owner, recursive),
+  /** Runs in the background; progress arrives as "fileop:progress". */
+  startOp: (req: FileOpRequest) => call<string>("Files", "StartOp", req),
+  cancelOp: (id: string) => call<void>("Files", "CancelOp", id),
   symlink: (s: number, target: string, link: string) => call<void>("Files", "Symlink", s, target, link),
   dirSize: (s: number, p: string) => call<number>("Files", "DirSize", s, p),
   search: (s: number, root: string, pattern: string, recursive: boolean) => call<SearchHit[]>("Files", "Search", s, root, pattern, recursive),
