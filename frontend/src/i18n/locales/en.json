@@ -839,6 +839,7 @@
       "notifications": "Notifications",
       "shortcuts": "Shortcuts",
       "security": "Security",
+      "cloud": "Cloud sync",
       "backup": "Backup",
       "logs": "Logs",
       "about": "About"
@@ -996,6 +997,30 @@
       "fullscreen": "Full screen",
       "commands": "Saved commands"
     }
+  },
+  "cloud": {
+    "help": "Sign in to sync your saved SSH profiles and passwords across devices. The app encrypts your data before sending it to the cloud.",
+    "projectUrl": "Supabase project URL",
+    "projectHelp": "Use your own project on every device. Run the setup SQL once in its SQL Editor.",
+    "key": "Supabase publishable key",
+    "saveProject": "Save project",
+    "copySQL": "Copy setup SQL",
+    "configSaved": "Supabase project saved.",
+    "sqlCopied": "Setup SQL copied. Paste and run it in your project's SQL Editor.",
+    "email": "Email",
+    "password": "Account password",
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "confirmEmail": "Check your inbox, confirm your email if prompted, then sign in.",
+    "phrase": "Sync passphrase",
+    "phraseHelp": "Use at least 12 characters. Enter the same passphrase on each device. Keep a copy to unlock your profiles on new devices.",
+    "sync": "Sync now",
+    "signOut": "Sign out",
+    "conflicts": "These profiles changed on multiple devices. Choose which version to keep.",
+    "keepLocal": "Keep this device’s changes",
+    "keepCloud": "Keep cloud changes",
+    "working": "Working…",
+    "complete": "Sync complete ({{count}} profiles)."
   },
   "backup": {
     "intro": "Back up servers, commands, settings, tunnels and the transfer queue. A daily automatic copy is also kept.",

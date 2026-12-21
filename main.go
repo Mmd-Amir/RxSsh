@@ -64,6 +64,7 @@ func main() {
 		OnBeforeClose:    life.BeforeClose,
 		Bind: []interface{}{
 			a,
+			app.NewCloud(c),
 			app.NewServers(c),
 			app.NewTerminal(c),
 			app.NewFiles(c),

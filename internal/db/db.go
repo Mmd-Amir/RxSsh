@@ -273,4 +273,24 @@ CREATE TABLE transfers (
 CREATE INDEX transfers_status ON transfers(status, priority, id);
 CREATE INDEX transfers_batch ON transfers(batch_id);
 `,
+	// 2: stable identities and local cloud sync state.
+	`
+ALTER TABLE servers ADD COLUMN sync_id TEXT NOT NULL DEFAULT '';
+UPDATE servers SET sync_id = lower(hex(randomblob(16)));
+CREATE UNIQUE INDEX servers_sync_id ON servers(sync_id);
+CREATE TRIGGER servers_assign_sync_id AFTER INSERT ON servers
+WHEN NEW.sync_id = '' BEGIN
+	UPDATE servers SET sync_id = lower(hex(randomblob(16))) WHERE id = NEW.id;
+END;
+
+CREATE TABLE cloud_sync (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	owner TEXT NOT NULL DEFAULT '',
+	baseline BLOB,
+	session BLOB,
+	project_url TEXT NOT NULL DEFAULT '',
+	publishable_key TEXT NOT NULL DEFAULT ''
+);
+INSERT INTO cloud_sync(id) VALUES(1);
+`,
 }

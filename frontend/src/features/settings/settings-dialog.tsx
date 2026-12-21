@@ -14,9 +14,10 @@ import { confirm } from "@/components/confirm"
 import { toast, toastError } from "@/components/toast"
 import { MONO_FONTS, TERMINAL_THEMES } from "@/features/terminal/themes"
 import { KnownHostsDialog } from "@/features/servers/manage"
+import { CloudSettings } from "./cloud-settings"
 
-type Section = "general" | "terminal" | "editor" | "connection" | "weak" | "transfers" | "monitor" | "notifications" | "shortcuts" | "security" | "backup" | "logs" | "about"
-const SECTIONS: Section[] = ["general", "terminal", "editor", "connection", "weak", "transfers", "monitor", "notifications", "shortcuts", "security", "backup", "logs", "about"]
+type Section = "general" | "terminal" | "editor" | "connection" | "weak" | "transfers" | "monitor" | "notifications" | "shortcuts" | "security" | "cloud" | "backup" | "logs" | "about"
+const SECTIONS: Section[] = ["general", "terminal", "editor", "connection", "weak", "transfers", "monitor", "notifications", "shortcuts", "security", "cloud", "backup", "logs", "about"]
 
 const SPEEDS = [32, 64, 128, 256, 512, 1024, 2048]
 
@@ -301,6 +302,9 @@ export function SettingsDialog({ onClose, initial = "general" }: { onClose(): vo
           <SwitchRow label={t("settings.confirmMultiline")} checked={draft.security.confirmMultiline} onCheckedChange={(v) => upd("security", { confirmMultiline: v })} />
         </>
       )
+      break
+    case "cloud":
+      body = <CloudSettings />
       break
     case "backup":
       body = <BackupSection />

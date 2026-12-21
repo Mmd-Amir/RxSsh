@@ -95,6 +95,7 @@ func Start(dataDir string, vaultKey []byte, l Listener) (err error) {
 	c = cc
 	services = map[string]reflect.Value{
 		"App":       reflect.ValueOf(app.NewApp(cc, nil)),
+		"Cloud":     reflect.ValueOf(app.NewCloud(cc)),
 		"Servers":   reflect.ValueOf(app.NewServers(cc)),
 		"Terminal":  reflect.ValueOf(app.NewTerminal(cc)),
 		"Files":     reflect.ValueOf(app.NewFiles(cc)),

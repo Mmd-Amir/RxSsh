@@ -78,6 +78,7 @@ fun SettingsScreen(onBack: () -> Unit, onIntro: () -> Unit) {
                     UiPrefs.theme,
                 ) { UiPrefs.setTheme(ctx, it) }
             }
+            Section(I18n.t("cloud.title")) { CloudSettings() }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(I18n.t("set.weak"), style = MaterialTheme.typography.titleSmall)
